@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 
-DEFAULT_RECORDS_DIR = Path.home() / ".codex" / "antigravity-cli" / "tasks"
+DEFAULT_RECORDS_DIR = Path.home() / ".codex" / "agy-delegate" / "tasks"
 REVIEW_STATUSES = ("pending", "complete", "needs-work")
 RECORD_FIELDS = {
     "version", "workdir", "task_key", "summary", "conversation_id", "mode",

@@ -1,4 +1,4 @@
-# antigravity-cli
+# agy-delegate
 
 在 Codex 中，通过官方 Antigravity CLI（`agy`）的无头模式委派边界明确的子任务。适合独立代码审查、方案比较、已批准模型的实现核查，以及授权范围内的文件修改。
 
@@ -16,7 +16,7 @@
 
 ## 安装与准备
 
-需要已安装 Codex、Python 3，以及已登录的官方 Antigravity CLI。Python 包装脚本只使用标准库；记录模块使用 `fcntl`，Windows 目前需要另行适配。
+需要已安装 Codex、Git、Python 3，以及已登录的官方 Antigravity CLI。Python 包装脚本只使用标准库；记录模块使用 `fcntl`，Windows 目前需要另行适配。
 
 先按 [Antigravity 官方文档](https://antigravity.google/docs/cli/headless/)安装并完成登录，然后检查：
 
@@ -29,28 +29,34 @@ agy -p "Reply with exactly: ok" --output-format json
 
 在 Codex 中执行这些命令需要请求沙箱外运行，以访问网络和 macOS Keychain。若未安装或未登录，先解决对应问题。
 
-在有权访问本私有仓库的新环境中，可以用已登录的 GitHub CLI 安装：
+在新环境中，可以用 Git 克隆这个公开仓库：
 
 ```bash
-gh repo clone zjyu1712-zjy/antigravity-cli "$HOME/.codex/skills/antigravity-cli"
+git clone https://github.com/zjyu1712-zjy/agy-delegate.git "$HOME/.codex/skills/agy-delegate"
 ```
 
 目标目录需不存在。已有安装时先比较并保留本地改动，再同步所需文件，不要直接覆盖；当前作者本机已经安装，无需重复克隆。
 
 本 Skill 包含个人约定，包括 `humanizer-zh`、Kiterlin 版论文去防御规则、建模分工和 PPT Master 专用解释器路径。用于其他机器或账号时，应先检查 [SKILL.md](SKILL.md) 中的本机配置。包装器不会安装这些技能或自动读取个人规则；由 Codex 筛选并写入本次 prompt。
 
+### 从旧名称升级
+
+本项目原名为 `antigravity-cli`。已有安装需将 `~/.codex/skills/antigravity-cli/` 更名为 `~/.codex/skills/agy-delegate/`，同步新版文件，并将调用入口改为 `$agy-delegate`。
+
+默认续聊目录也改为 `~/.codex/agy-delegate/tasks/`。若此前在 `~/.codex/antigravity-cli/tasks/` 保存过记录，应在没有相关任务运行、且新目录尚不存在时迁移原记录，保持工作目录与任务键不变；新旧目录都存在时先核对，不能直接覆盖。显式使用 `--records-dir` 的记录位置不受改名影响。
+
 ## 在 Codex 中使用
 
 直接输入：
 
 ```text
-$antigravity-cli 对当前项目的解析器做一次只读独立审查，返回问题位置、证据和建议，禁止修改文件。
+$agy-delegate 对当前项目的解析器做一次只读独立审查，返回问题位置、证据和建议，禁止修改文件。
 ```
 
 需要实际修改时，明确目标和范围：
 
 ```text
-$antigravity-cli 只修复 src/parser.py 中已确认的边界问题，保留现有改动，运行相关最小测试并报告结果。
+$agy-delegate 只修复 src/parser.py 中已确认的边界问题，保留现有改动，运行相关最小测试并报告结果。
 ```
 
 Codex 会选择适用的模式、组织任务说明，并检查返回结果。细节见 [任务说明与验收模板](references/task-brief.md)。
@@ -60,7 +66,7 @@ Codex 会选择适用的模式、组织任务说明，并检查返回结果。�
 下面的 `/absolute/project`、文件路径和任务文本均需替换为实际值。直接运行脚本时，由调用者提供完整的规则与边界。
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --prompt '只读审查 src/parser.py，禁止修改文件。本轮返回实际发现、证据与未验证项，不只返回审查计划。'
 ```
@@ -68,7 +74,7 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 多行任务优先放入 UTF-8 文件：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode auto --sandbox \
   --prompt-file /absolute/task.txt \
   --protect-file data/raw.csv \
@@ -88,7 +94,7 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 完整参数可查看：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py --help
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py --help
 ```
 
 ## 文件保护与执行边界
@@ -106,7 +112,7 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py --help
 首次创建一个命名子任务：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --task parser-review --task-summary '只读核查解析器边界条件，返回证据与建议' \
   --prompt-file /absolute/review.txt
@@ -115,7 +121,7 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 在同一工作目录续接：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --resume-task parser-review \
   --prompt '继续保持只读，补充上一结论的最小复现步骤和证据。'
@@ -123,18 +129,18 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 
 记录按规范化后的工作目录与任务名隔离，不会猜选最近会话，也不会覆盖已有同名任务。不同子目录会被视为不同的记录项目；续聊时保持工作目录一致。
 
-默认保存在 `~/.codex/antigravity-cli/tasks/`。每个子任务一份最新 JSON 和一个空锁文件，不保存完整 prompt、响应、stderr 或逐轮日志。未指定命名任务就不落盘；可用 `--records-dir` 指定其他记录目录。
+默认保存在 `~/.codex/agy-delegate/tasks/`。每个子任务一份最新 JSON 和一个空锁文件，不保存完整 prompt、响应、stderr 或逐轮日志。未指定命名任务就不落盘；可用 `--records-dir` 指定其他记录目录。
 
 查询或在实际验收后标记状态：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/task_records.py list \
+python3 ~/.codex/skills/agy-delegate/scripts/task_records.py list \
   --workdir /absolute/project
 
-python3 ~/.codex/skills/antigravity-cli/scripts/task_records.py show \
+python3 ~/.codex/skills/agy-delegate/scripts/task_records.py show \
   --workdir /absolute/project --task-key parser-review
 
-python3 ~/.codex/skills/antigravity-cli/scripts/task_records.py mark \
+python3 ~/.codex/skills/agy-delegate/scripts/task_records.py mark \
   --workdir /absolute/project --task-key parser-review \
   --review-status complete
 ```

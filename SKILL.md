@@ -1,9 +1,9 @@
 ---
-name: antigravity-cli
+name: agy-delegate
 description: 通过官方 Antigravity CLI（agy）的无头模式委派边界明确的完整子任务，替代为同一委派操作使用 Computer Use。适用于用户明确要求 Antigravity、agy 或 Gemini 4 协助，或任务确需独立第二意见、代码审查、架构对比、难点交叉验证及 Antigravity 工具链独立执行。不用于普通简单问答、无需委派的常规本地小改动、通用 Gemini API 接入或原始模型代理循环。
 ---
 
-# Antigravity CLI
+# AGY Delegate
 
 用 `scripts/run_agy.py` 调用本机官方 `agy`，让 Antigravity 独立完成一个有明确目标、输入、边界和交付物的子任务，再由 Codex 检查结果。
 
@@ -56,7 +56,7 @@ description: 通过官方 Antigravity CLI（agy）的无头模式委派边界明
 
 用规范化后的 `--workdir` 与稳定子任务名共同识别记录，不猜测 Git 根目录，不复用别的工作区或别的目标。`--task NAME --task-summary '简短目标与范围'` 创建，`--resume-task NAME` 查找该工作目录下的会话 ID 并续聊；同名新建不会覆盖已有记录。
 
-默认保存在 `~/.codex/antigravity-cli/tasks/`，每个子任务仅一份最新 JSON 和一个空锁文件；未指定命名任务时不保存记录。记录只保留工作目录、目标摘要、会话 ID、请求的模型、运行/验收状态、时间和显式产物路径，不保存完整 prompt、响应、stderr 或连续日志。`SUCCESS` 后验收状态仍为 `pending`。查询、标记验收及示例见 [references/execution-and-records.md](references/execution-and-records.md)。
+默认保存在 `~/.codex/agy-delegate/tasks/`，每个子任务仅一份最新 JSON 和一个空锁文件；未指定命名任务时不保存记录。记录只保留工作目录、目标摘要、会话 ID、请求的模型、运行/验收状态、时间和显式产物路径，不保存完整 prompt、响应、stderr 或连续日志。`SUCCESS` 后验收状态仍为 `pending`。查询、标记验收及示例见 [references/execution-and-records.md](references/execution-and-records.md)。
 
 ## 按模式控制 slash 展开
 
@@ -79,7 +79,7 @@ description: 通过官方 Antigravity CLI（agy）的无头模式委派边界明
 ## 包装器接口
 
 ```text
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py
   --workdir /absolute/project
   [--prompt "任务" | --prompt-file /absolute/task.txt]
   [--model slug] [--effort low|medium|high|xhigh|max]
@@ -106,7 +106,7 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py
 只读第二意见（将路径与任务替换为实际目标，补入适用的项目约束；执行时请求沙箱外权限）：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --prompt '只读审查 src/parser.py 的边界条件。禁止修改文件。交付实际审查结论，不仅是审查计划：给出问题、文件位置、复现证据、影响、修复建议与未验证项；无问题则说明检查范围。'
 ```
@@ -114,7 +114,7 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 授权范围内的修改：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode auto --sandbox \
   --prompt-file /absolute/task.txt --print-timeout 10m
 ```
@@ -122,13 +122,13 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 同一子任务的有限追问：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --conversation CONVERSATION_ID \
   --prompt '继续保持只读：补充上一条结论的最小复现步骤和证据。'
 ```
 
-在 Codex 中可直接说：`$antigravity-cli 请对当前项目的解析器做一次只读独立审查，返回问题及证据。`
+在 Codex 中可直接说：`$agy-delegate 请对当前项目的解析器做一次只读独立审查，返回问题及证据。`
 
 ## 已核实的本机模型快照
 

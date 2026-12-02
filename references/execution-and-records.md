@@ -14,7 +14,7 @@
 ## 指定文件的变化检测
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode auto --sandbox \
   --protect-file data/raw.csv --protect-file notes/user-draft.md \
   --prompt-file /absolute/task.txt
@@ -29,12 +29,12 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 短任务继续直接使用 prompt，不产生记录。需要跨次续接时，选择稳定、具体的任务名及不含敏感内容的短摘要（最多 400 字符）：
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --task parser-review --task-summary '只读核查解析器的边界条件，返回证据与建议' \
   --prompt-file /absolute/review.txt
 
-python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
+python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
   --resume-task parser-review \
   --prompt '继续保持只读，补充上一结论的具体证据；直接返回结果，不修改文件。'
@@ -43,20 +43,20 @@ python3 ~/.codex/skills/antigravity-cli/scripts/run_agy.py \
 - 规范化后的 `--workdir` 就是记录中的项目身份。不同路径的同名子任务隔离；同一仓库不同子目录也会分开，选定工作目录后保持一致。符号链接形式的同一真实目录归为同一身份。
 - 新建时必须给摘要，已有同名记录则报错。续聊必须找到匹配工作目录和任务名且含有效会话 ID 的记录；不选择“最近的会话”，不覆盖坏记录，也不静默启动新会话。
 - `--conversation` 仍可直接使用，但不享受命名记录的项目匹配检查，Codex 要自行确认其来源；不能与 `--task` / `--resume-task` 同用。
-- 默认目录为 `~/.codex/antigravity-cli/tasks/`。可用 `--records-dir` 指向专用记录目录或项目已有的合适元数据目录；其相对路径以启动包装器的目录为准。续聊与查询必须使用同一个记录目录。不要把记录目录当作默认上下文交给 Antigravity。
+- 默认目录为 `~/.codex/agy-delegate/tasks/`。可用 `--records-dir` 指向专用记录目录或项目已有的合适元数据目录；其相对路径以启动包装器的目录为准。续聊与查询必须使用同一个记录目录。不要把记录目录当作默认上下文交给 Antigravity。
 - 每个子任务只保留最新 JSON，另有空锁文件用于防止同时写同一记录；不生成逐轮日志。存储摘要、工作目录、会话 ID、请求的模型/模式、CLI 状态、包装器退出码、验收状态、时间及显式产物路径；不保存完整 prompt、响应、stderr 或文件内容。省略模型时只记录未指定，不能声称知道 CLI 实际默认模型。
 - 每次调用将验收状态设为 `pending`，即使 CLI 返回 `SUCCESS`。失败时保留已有有效 ID 以供检查；若没有 ID 则不能续接。上次处于 `RUNNING`、超时或失败时，先检查实际文件和任务状态再决定下一步，不自动重跑。
 
 ## 查询与记录验收
 
 ```bash
-python3 ~/.codex/skills/antigravity-cli/scripts/task_records.py list \
+python3 ~/.codex/skills/agy-delegate/scripts/task_records.py list \
   --workdir /absolute/project
 
-python3 ~/.codex/skills/antigravity-cli/scripts/task_records.py show \
+python3 ~/.codex/skills/agy-delegate/scripts/task_records.py show \
   --workdir /absolute/project --task-key parser-review
 
-python3 ~/.codex/skills/antigravity-cli/scripts/task_records.py mark \
+python3 ~/.codex/skills/agy-delegate/scripts/task_records.py mark \
   --workdir /absolute/project --task-key parser-review \
   --review-status complete
 ```

@@ -67,7 +67,7 @@ def parse_args():
     tasks.add_argument("--task", help="Create a named task record for this canonical workdir")
     tasks.add_argument("--resume-task", help="Resume a named task in this canonical workdir")
     parser.add_argument("--task-summary", help="Short goal/scope for a new --task (required, at most 400 characters)")
-    parser.add_argument("--records-dir", type=Path, help="Optional record location; default ~/.codex/antigravity-cli/tasks")
+    parser.add_argument("--records-dir", type=Path, help="Optional record location; default ~/.codex/agy-delegate/tasks")
     parser.add_argument("--protect-file", action="append", default=[], help="Detect changes to this file before/after the run; repeatable, relative to workdir")
     parser.add_argument("--print-timeout", default="10m", help="CLI duration; default 10m, 0 disables limit")
     parser.add_argument("--json-schema", help="Inline JSON schema or path relative to workdir")
