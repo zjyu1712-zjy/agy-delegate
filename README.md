@@ -2,13 +2,15 @@
 
 在 Codex 中，通过官方 Antigravity CLI（`agy`）的无头模式委派边界明确的子任务。适合独立代码审查、方案比较、已批准模型的实现核查，以及授权范围内的文件修改。
 
-这是个人使用的 Codex Skill 和轻量 Python 包装器，不是 Antigravity 官方项目。已在 macOS、`agy 1.5.21` 环境完成实际调用验证。
+这是个人使用的 Codex Skill 和轻量 Python 包装器，不是 Antigravity 官方项目。已在 macOS、`agy 1.5.21` 环境验证无头调用、结构化交付和流式续聊。
 
 ## 能做什么
 
 - 由 Codex 把本次相关的偏好、项目规则、执行边界、交付物和验收条件整理成任务说明。
 - 使用 `plan` 做只读分析，使用 `auto --sandbox` 执行已授权的修改。
 - 保留 CLI 的 JSON 结果和 stderr 提示，区分调用成功与任务实际完成。
+- 按需要求结构化审查、代码修改或建模核查报告，检查证据字段和指定文件交付。
+- 按需显示真实步骤进度，并尽早保存命名任务的会话 ID，便于中断后核对与续接。
 - 对指定文件做调用前后变化检测，帮助发现已有内容被意外修改。
 - 按项目工作目录和子任务名保存少量续聊信息，继续同一个 Antigravity 会话。
 
@@ -97,6 +99,14 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
 python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py --help
 ```
 
+## 结构化交付与进度
+
+需要统一报告时，使用 `--deliverable review|code|model-check`。包装器追加对应的报告要求，并检查 `structured_output` 的结构、非空证据字段和报告中列出的产物；`partial`、`blocked` 或检查失败会非零退出。它与自定义的 `--json-schema` 互斥，简单问答无需启用。
+
+文件交付可加 `--expect-artifact` 指定必交文件，以及 `--artifact-root` 限定所报产物目录；这两个选项都可重复且需要 `--deliverable`。默认允许工作目录，显式目录会替换默认值，且目录需已存在。检查只确认所报文件的存在与真实路径范围，不证明其由本次生成，也不检查所有未报告的改动。
+
+长任务可加 `--progress`，通过官方 `stream-json` 显示简短步骤并保留原始 stderr；stdout 仍然只输出最终单行 JSON。命名任务会在收到初始化事件的会话 ID 后立即更新记录，不保存事件日志。详细格式、检查边界和示例见 [结构化交付与流式进度](references/delivery-and-progress.md)。
+
 ## 文件保护与执行边界
 
 `--protect-file` 可重复，路径相对 `--workdir`。它检查普通文件的内容与权限位；也可检查原本不存在的文件是否被创建，其父目录必须存在。允许修改的目标不要加入保护列表。
@@ -114,6 +124,7 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py --help
 ```bash
 python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
+  --deliverable review --progress \
   --task parser-review --task-summary '只读核查解析器边界条件，返回证据与建议' \
   --prompt-file /absolute/review.txt
 ```
@@ -123,6 +134,7 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
 ```bash
 python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
   --workdir /absolute/project --mode plan \
+  --deliverable review --progress \
   --resume-task parser-review \
   --prompt '继续保持只读，补充上一结论的最小复现步骤和证据。'
 ```
@@ -130,6 +142,8 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
 记录按规范化后的工作目录与任务名隔离，不会猜选最近会话，也不会覆盖已有同名任务。不同子目录会被视为不同的记录项目；续聊时保持工作目录一致。
 
 默认保存在 `~/.codex/agy-delegate/tasks/`。每个子任务一份最新 JSON 和一个空锁文件，不保存完整 prompt、响应、stderr 或逐轮日志。未指定命名任务就不落盘；可用 `--records-dir` 指定其他记录目录。
+
+使用 `--progress` 时，超时或中断会保留已收到的会话 ID；未取得 ID 则不能续接。强制终止后残留的 `RUNNING` 只是最后已知状态，续聊前仍需核对实际任务与文件状态，不自动重试。
 
 查询或在实际验收后标记状态：
 
@@ -151,9 +165,19 @@ CLI 返回 `SUCCESS` 后，记录中的验收状态仍为 `pending`。只有检�
 
 stdout 返回一行 JSON，保留 `status`、`conversation_id`、`response`、`structured_output`、`usage`、`duration_seconds` 和 `error`。stderr 保留鉴权、Keychain、权限软拒绝等提示。
 
-同时检查包装器退出码、JSON、stderr 和实际交付。权限 soft-deny 可能伴随 `SUCCESS`；文件保护或记录保存失败也可能发生在 CLI 成功之后。不要只看 `status`，更不能据此自动标记任务已完成。
+同时检查包装器退出码、JSON、stderr 和实际交付。权限 soft-deny 可能伴随 `SUCCESS`；交付检查、文件保护或记录保存失败也可能发生在 CLI 成功之后。报告中的检查失败或未运行需要结合任务要求判断，包装器不代替实质验收。不要只看 `status`，更不能据此自动标记任务已完成。
 
-当前版本已验证：Skill 格式校验、21 项记录/文件保护检查、16 项模式参数回归检查，以及真实两轮只读续聊。两轮测试使用同一个会话 ID，正确延续上下文，指定保护的文件未变。测试临时记录和会话内容未纳入仓库。
+## 验证
+
+在仓库根目录运行标准库回归测试：
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```
+
+2026-12-02 已用合成材料完成两轮真实只读测试：结构化建模核查通过，运行中提前保存了会话 ID，后续调用沿用同一 ID 并正确延续上下文，保护文件未变。中断、超时、无最终结果及产物路径边界另由本地测试覆盖。
+
+在新环境中仍需核对本机登录和实际调用。测试记录、完整响应和会话 ID 未纳入仓库。
 
 ## 文件导航
 
@@ -161,7 +185,11 @@ stdout 返回一行 JSON，保留 `status`、`conversation_id`、`response`、`s
 | --- | --- |
 | [SKILL.md](SKILL.md) | Codex 的触发条件、执行规则和本机偏好 |
 | [agents/openai.yaml](agents/openai.yaml) | 显示名称、默认提示与自动发现设置 |
-| [scripts/run_agy.py](scripts/run_agy.py) | 无头调用、JSON 返回、文件变化检测和命名续聊 |
+| [scripts/run_agy.py](scripts/run_agy.py) | 调用入口、JSON 返回、文件变化检测和命名续聊 |
 | [scripts/task_records.py](scripts/task_records.py) | 记录存储、查询与验收标记 |
+| [scripts/deliverables.py](scripts/deliverables.py) | 固定交付 schema、报告与产物检查 |
+| [scripts/stream_runner.py](scripts/stream_runner.py) | 官方流式事件处理、简短进度和早期会话 ID |
 | [references/task-brief.md](references/task-brief.md) | 按任务组织上下文、交付与验收要求 |
 | [references/execution-and-records.md](references/execution-and-records.md) | 环境限制、已有改动保护和记录细节 |
+| [references/delivery-and-progress.md](references/delivery-and-progress.md) | 结构化交付格式、产物范围及流式恢复边界 |
+| [tests/](tests/) | 可重复执行的本地回归测试 |

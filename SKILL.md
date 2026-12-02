@@ -19,16 +19,16 @@ description: 通过官方 Antigravity CLI（agy）的无头模式委派边界明
 ## 工作流
 
 1. 首次使用或环境变化时，在沙箱外检查 `which agy`、`agy --version`、`agy models`。未安装或未登录时停止，说明需要安装官方 CLI 或完成官方登录；不要编造模型或认证成功结果。需要探测认证时可运行 `agy -p "Reply with exactly: ok" --output-format json`。
-2. 按下节筛选本次任务相关的偏好和项目约束，再使用 [任务说明与验收模板](references/task-brief.md) 中适用的交付要求组成完整 prompt。只传入完成任务所需的内容，不要求 Antigravity 自行猜测上层对话。
+2. 按下节筛选本次任务相关的偏好和项目约束，再使用 [任务说明与验收模板](references/task-brief.md) 中适用的交付要求组成完整 prompt。审查、代码修改或建模核查需要统一报告时，按 [结构化交付与流式进度](references/delivery-and-progress.md) 选择 `--deliverable`；简单问答不强制使用。只传入完成任务所需的内容，不要求 Antigravity 自行猜测上层对话。
 3. 只读评审、调研和第二意见使用 `--mode plan`，并在 prompt 中明确禁止修改文件。`plan` 是规划/分析模式，不是操作系统强制只读；有必要时核查工作区状态。需要实际修改时使用 `--mode auto --sandbox`。`accept-edits` 仅在需要该模式时使用，包装器同样要求配合 `--sandbox`。
 4. 模型可省略以使用 CLI 当前默认值；指定 `--model` 时必须来自当前账号实际的 `agy models` 输出。不要根据展示名称、历史快照或用户提及的模型系列猜测 slug。模型不可用时报告并刷新列表，不静默替换用户指定模型。
-5. 涉及本机工具执行、文件写入或需要续聊记录时，按 [执行边界、已有改动与续聊](references/execution-and-records.md) 检查环境和改动基线。多行任务使用 UTF-8 prompt 文件或 stdin；以绝对脚本路径和明确的 `--workdir` 调用。脚本通过子进程 `cwd` 切换目录，`agy` 没有 `--cwd` 参数。
+5. 涉及本机工具执行、文件写入或需要续聊记录时，按 [执行边界、已有改动与续聊](references/execution-and-records.md) 检查环境和改动基线。长任务或希望中断后恢复的命名任务可加 `--progress`，提前记录 CLI 返回的会话 ID；行为与恢复边界见 [结构化交付与流式进度](references/delivery-and-progress.md)。多行任务使用 UTF-8 prompt 文件或 stdin；以绝对脚本路径和明确的 `--workdir` 调用。脚本通过子进程 `cwd` 切换目录，`agy` 没有 `--cwd` 参数。
 6. 检查包装器退出码、JSON 与 stderr。非零退出或 `status != "SUCCESS"` 表示失败。权限 soft-deny 即使伴随退出码 0 / `SUCCESS` 也可能导致工作缺失；确认被拒操作是否影响交付，必要时报告未完成部分并取得所缺授权。不要自动重试、忽略拒绝或启用危险权限参数。
 7. 按本次 prompt 中约定的验收标准检查实际交付；`SUCCESS` 只说明 CLI 返回了响应。短任务在聊天中保留 `conversation_id`；值得续接的子任务使用可选的命名记录，并在 Codex 验收后标记验收状态。向用户报告结论、验证证据及实质性的未完成项。
 
 ## 委派时传递适用的偏好与约束
 
-由 Codex 在调用前完成筛选和组装，`run_agy.py` 负责执行、显式指定文件的变化检测和可选会话记录，不自行扫描个人文件、选择技能或推断授权。直接运行脚本时，也需把必要规则写进 prompt。
+由 Codex 在调用前完成筛选和组装，`run_agy.py` 负责执行、可选交付检查、显式指定文件的变化检测和会话记录，不自行扫描个人文件、选择技能或推断授权。`--deliverable` 只追加对应的报告要求；直接运行脚本时，也需把必要规则写进 prompt。
 
 1. 先核对当前请求和已确认的会话决定，再读取适用的全局偏好及目标项目/文件的 `AGENTS.md`。本机全局偏好来源为 `~/.codex/AGENTS.md`；已有内容仍准确时不重复读取。项目规则仅在目标项目及其声明的范围内适用，不因为其他项目曾授权某操作就沿用。无需搜索全部聊天或其他无关项目。
 2. 提取会改变本次执行或验收的条款，用简短文字保留来源、适用范围及必要条件。同一范围内的新明确决定优先于旧决定；已过期的题目授权、无关历史结论和整份规则文件不塞入 prompt。内容缺失或实质冲突无法据现有上下文解决时，只询问那个必要问题；沿用已有授权，不重复确认。
@@ -89,16 +89,20 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py
   [--protect-file /absolute/input] ...
   [--task name --task-summary "目标与范围" | --resume-task name]
   [--records-dir /absolute/record-directory]
-  [--print-timeout 10m] [--json-schema schema_or_path]
+  [--print-timeout 10m] [--progress]
+  [--deliverable review|code|model-check | --json-schema schema_or_path]
+  [--artifact-root /absolute/output-directory] ...
+  [--expect-artifact /absolute/output-file] ...
 ```
 
 - 不提供 `--prompt` / `--prompt-file` 时从 stdin 读取；`--prompt-file -` 也读取 stdin。空 prompt 会报错。
 - 默认使用 `--mode plan`、`--print-timeout 10m`；slash 展开按上节的模式规则决定，可用互斥的 `--enable-slash-commands` / `--disable-slash-commands` 显式覆盖。
 - `--workdir` 和 `--prompt-file` 的相对路径按调用脚本时的目录解析；`--add-dir` 及 schema 文件的相对路径按目标工作目录解析。建议使用绝对路径。`--add-dir` 可重复，用于必要的参考/辅助目录；它扩大 workspace，**不提供只读权限保证**，必须在任务中限定用途与写入边界。不要把敏感目录附加为上下文。
 - `--json-schema` 接收内联 JSON 或文件路径，原样传给 CLI；`structured_output` 保留原始 JSON 类型。
+- `--deliverable` 与 `--json-schema` 互斥；`--artifact-root` 和 `--expect-artifact` 需配合 `--deliverable`。检查范围、路径语义和示例见 [结构化交付与流式进度](references/delivery-and-progress.md)。报告检查不代替文件差异与实际验收。
 - 超时采用 CLI 的 duration 格式（如 `30s`、`10m`、`1h30m`）；脚本另加 30 秒进程超时余量以覆盖 CLI 启动。显式设为 `0` 可取消时限，仅在任务确有需要时使用。
-- stdout 只输出一行 JSON，字段为 `status`、`conversation_id`、`response`、`structured_output`、`usage`、`duration_seconds`、`error`；缺失字段为 `null`。stderr 实时继承，完整保留权限 soft-deny、登录与 Keychain 提示。失败时另在 stderr 说明原因并以非零退出。
-- `--protect-file`、`--task`、`--task-summary`、`--resume-task` 和 `--records-dir` 都是包装器参数，不传给 `agy`。保护检查或记录保存失败时，即使 CLI 状态是 `SUCCESS`，包装器仍以非零退出并在 `error` 说明。命名任务不能与原始 `--conversation` 混用。
+- stdout 只输出一行 JSON，字段为 `status`、`conversation_id`、`response`、`structured_output`、`usage`、`duration_seconds`、`error`；缺失字段为 `null`。stderr 实时继承，完整保留权限 soft-deny、登录与 Keychain 提示。显式启用 `--progress` 时，包装器消费官方 `stream-json` 并将简短进度写入 stderr；stdout 仍遵循同一约定，不保存事件日志。
+- `--protect-file`、命名记录参数、`--deliverable`、产物参数和 `--progress` 都是包装器参数，不能原样传给 `agy`。交付检查、保护检查或记录保存失败时，即使 CLI 状态是 `SUCCESS`，包装器仍以非零退出并在 `error` 说明。命名任务不能与原始 `--conversation` 混用。
 - 所有支持的 CLI 参数均按需透传；没有通用任意参数或 shell 拼接入口。危险参数只接受显式的 `--dangerously-skip-permissions`，脚本不能代替 Codex 判断是否存在当次授权。
 
 ## 调用示例

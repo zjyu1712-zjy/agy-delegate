@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 
+sys.dont_write_bytecode = True
+
 FIELDS = (
     "status", "conversation_id", "response", "structured_output",
     "usage", "duration_seconds", "error",
@@ -70,7 +72,12 @@ def parse_args():
     parser.add_argument("--records-dir", type=Path, help="Optional record location; default ~/.codex/agy-delegate/tasks")
     parser.add_argument("--protect-file", action="append", default=[], help="Detect changes to this file before/after the run; repeatable, relative to workdir")
     parser.add_argument("--print-timeout", default="10m", help="CLI duration; default 10m, 0 disables limit")
-    parser.add_argument("--json-schema", help="Inline JSON schema or path relative to workdir")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json-schema", help="Inline JSON schema or path relative to workdir; passed through without local schema validation")
+    output.add_argument("--deliverable", choices=("review", "code", "model-check"), help="Request and validate a structured task report")
+    parser.add_argument("--artifact-root", action="append", default=[], help="Allowed root for reported artifacts (repeatable); replaces the workdir default, grants no write permission")
+    parser.add_argument("--expect-artifact", action="append", default=[], help="Required output file, relative to workdir; requires --deliverable")
+    parser.add_argument("--progress", action="store_true", help="Consume stream-json, show brief stderr progress, checkpoint named tasks early")
     slash = parser.add_mutually_exclusive_group()
     slash.add_argument("--disable-slash-commands", dest="disable_slash", action="store_true", help="Disable slash expansion (default in auto/accept-edits; overrides plan)")
     slash.add_argument("--enable-slash-commands", dest="disable_slash", action="store_false", help="Enable slash expansion (default in plan; overrides auto/accept-edits)")
@@ -113,12 +120,12 @@ def parse_result(stdout):
     return payload
 
 
-def run_agy(args, workdir, prompt, seconds, extra_dirs, conversation):
+def run_agy(args, workdir, prompt, seconds, extra_dirs, conversation, record=None):
     """Return the CLI envelope, diagnostic reason, and exit code without emitting."""
     executable = shutil.which("agy")
     if not executable:
         return {"status": "ERROR"}, "agy is not installed or not on PATH. Install the official Antigravity CLI and complete login before retrying.", 127
-    command = [executable, "-p", prompt, "--output-format", "json",
+    command = [executable, "-p", prompt, "--output-format", "stream-json" if args.progress else "json",
                "--mode", args.mode, "--print-timeout", args.print_timeout]
     for flag, value in (("--model", args.model), ("--effort", args.effort),
                         ("--conversation", conversation), ("--json-schema", args.json_schema)):
@@ -132,6 +139,11 @@ def run_agy(args, workdir, prompt, seconds, extra_dirs, conversation):
         command.append("--disable-slash-commands")
     if args.dangerously_skip_permissions:
         command.append("--dangerously-skip-permissions")
+
+    if args.progress:
+        from stream_runner import run_stream
+        callback = (lambda cid: record.checkpoint(cid, args.mode, args.model)) if record else None
+        return run_stream(command, workdir, seconds + 30 if seconds else None, conversation, callback)
 
     try:
         # Inherit stderr live: soft-deny and Keychain prompts must remain visible.
@@ -198,8 +210,30 @@ def main():
             raise ValueError("--task-summary is only for creating a new --task.")
         if args.records_dir is not None and task_key is None:
             raise ValueError("--records-dir requires --task or --resume-task.")
+        if (args.artifact_root or args.expect_artifact) and not args.deliverable:
+            raise ValueError("--artifact-root and --expect-artifact require --deliverable.")
         prompt = read_prompt(args)
         seconds = duration_seconds(args.print_timeout)
+        artifact_roots, expected_artifacts = [], []
+        if args.deliverable:
+            from deliverables import schema_for, instructions_for, validate_delivery
+            for value in args.artifact_root or [str(workdir)]:
+                root = Path(value).expanduser()
+                root = (root if root.is_absolute() else workdir / root).resolve(strict=True)
+                if not root.is_dir():
+                    raise ValueError("--artifact-root must be an existing directory: " + str(root))
+                artifact_roots.append(root)
+            for value in args.expect_artifact:
+                path = Path(value).expanduser()
+                path = (path if path.is_absolute() else workdir / path).resolve()
+                if not any(path == root or root in path.parents for root in artifact_roots):
+                    raise ValueError("Expected artifact is outside the allowed roots: " + str(path))
+                expected_artifacts.append(path)
+            args.json_schema = json.dumps(schema_for(args.deliverable), ensure_ascii=False)
+            prompt += "\n\n" + instructions_for(args.deliverable)
+            prompt += "\nReported artifact paths must be under: " + json.dumps([str(p) for p in artifact_roots], ensure_ascii=False)
+            if expected_artifacts:
+                prompt += "\nRequired output files to produce and include in artifacts: " + json.dumps([str(p) for p in expected_artifacts], ensure_ascii=False)
         extra_dirs = []
         for value in args.add_dir:
             directory = Path(value).expanduser()
@@ -216,7 +250,7 @@ def main():
                 path = workdir / path
             path = path.parent.resolve(strict=True) / path.name
             protected[path] = fingerprint(path)
-    except (OSError, ValueError, UnicodeError) as exc:
+    except (OSError, ValueError, UnicodeError, RuntimeError) as exc:
         return fail(str(exc), 2)
 
     record = None
@@ -232,8 +266,17 @@ def main():
 
     try:
         conversation = record.conversation_id if record else args.conversation
-        payload, reason, code = run_agy(args, workdir, prompt, seconds, extra_dirs, conversation)
+        payload, reason, code = run_agy(args, workdir, prompt, seconds, extra_dirs, conversation, record)
         issues = []
+        if args.deliverable and code == 0:
+            try:
+                issues.extend("Delivery check: " + item for item in validate_delivery(
+                    args.deliverable, payload.get("structured_output"), workdir,
+                    artifact_roots, expected_artifacts))
+            except (OSError, ValueError, RuntimeError) as exc:
+                issues.append("Could not validate delivery: " + str(exc))
+            if not issues:
+                print("run_agy: delivery structure and artifact paths checked; substantive review pending", file=sys.stderr)
         for path, before in protected.items():
             try:
                 if fingerprint(path) != before:

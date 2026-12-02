@@ -171,6 +171,21 @@ class TaskRecord:
     def conversation_id(self):
         return self._data["conversation_id"]
 
+    def checkpoint(self, conversation_id, mode, requested_model):
+        """Persist the stream's ID immediately, without storing event content."""
+        if self._lock is None:
+            raise ValueError("Cannot checkpoint a closed task record.")
+        if not isinstance(conversation_id, str) or not conversation_id.strip():
+            raise ValueError("Cannot checkpoint an empty conversation ID.")
+        if self.conversation_id is not None and conversation_id != self.conversation_id:
+            raise ValueError("Cannot replace a task's existing conversation ID.")
+        data = dict(self._data)
+        data.update(conversation_id=conversation_id, mode=mode,
+                    requested_model=requested_model, cli_status="RUNNING",
+                    exit_code=None, review_status="pending", updated_at=_now())
+        _write(self.path, data)
+        self._data = data
+
     def finish(self, payload, exit_code, mode, requested_model):
         if self._lock is None:
             raise ValueError("Cannot finish a closed task record.")
