@@ -1,0 +1,6 @@
+interface:
+  display_name: "Antigravity CLI"
+  short_description: "通过官方 agy 无头模式委派有明确边界的子任务、独立评审与交叉验证"
+  default_prompt: "使用 $antigravity-cli 委派这个子任务，带上相关规则与执行边界，保护已有改动，按需记录续聊，并核查交付结果。"
+policy:
+  allow_implicit_invocation: true
