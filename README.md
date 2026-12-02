@@ -41,12 +41,6 @@ git clone https://github.com/zjyu1712-zjy/agy-delegate.git "$HOME/.codex/skills/
 
 本 Skill 包含个人约定，包括 `humanizer-zh`、Kiterlin 版论文去防御规则、建模分工和 PPT Master 专用解释器路径。用于其他机器或账号时，应先检查 [SKILL.md](SKILL.md) 中的本机配置。包装器不会安装这些技能或自动读取个人规则；由 Codex 筛选并写入本次 prompt。
 
-### 从旧名称升级
-
-本项目原名为 `antigravity-cli`。已有安装需将 `~/.codex/skills/antigravity-cli/` 更名为 `~/.codex/skills/agy-delegate/`，同步新版文件，并将调用入口改为 `$agy-delegate`。
-
-默认续聊目录也改为 `~/.codex/agy-delegate/tasks/`。若此前在 `~/.codex/antigravity-cli/tasks/` 保存过记录，应在没有相关任务运行、且新目录尚不存在时迁移原记录，保持工作目录与任务键不变；新旧目录都存在时先核对，不能直接覆盖。显式使用 `--records-dir` 的记录位置不受改名影响。
-
 ## 在 Codex 中使用
 
 直接输入：
