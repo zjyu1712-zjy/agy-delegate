@@ -13,7 +13,7 @@
 - 按需显示真实步骤进度，并尽早保存命名任务的会话 ID，便于中断后核对与续接。
 - 对指定文件做调用前后变化检测，帮助发现已有内容被意外修改。
 - 按项目工作目录和子任务名保存少量续聊信息，继续同一个 Antigravity 会话。
-- 用户要求时只读复盘本机 App 已保存的消息与中途进度说明，不发送新消息。
+- 用户要求时只读复盘本机 App 已保存的消息、工具参数、输出与 `thinking` 中间文本，不发送新消息。
 
 普通简单问答和无需委派的本地小改动不自动调用 `agy`。每次调用应是一个完整子任务，不把它用作高频轮询或外部 agent 循环中的原始模型代理。
 
@@ -97,18 +97,24 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py --help
 ## 只读复盘已有 App 会话
 
 ```text
-$agy-delegate 只读复盘 Antigravity App 中名为“会话标题”的已有会话，整理关键决定、公开进度和遗漏项，不新增消息、不打断任务。
+$agy-delegate 只读复盘 Antigravity App 中名为“会话标题”的已有会话，结合工具参数、输出和已保存的 thinking，整理关键决定与遗漏项，不新增消息、不打断任务。
 ```
 
 独立入口不会启动 `agy`，不需要网络或 Keychain，也不保存内容日志：
 
 ```bash
 python3 ~/.codex/skills/agy-delegate/scripts/read_app_session.py list
-python3 ~/.codex/skills/agy-delegate/scripts/read_app_session.py read \
-  --conversation CONVERSATION_UUID
+python3 ~/.codex/skills/agy-delegate/scripts/read_app_session.py trace \
+  --conversation CONVERSATION_UUID --start-step 0 --limit 20 \
+  --fields content,tool_calls,thinking,error
+
+python3 ~/.codex/skills/agy-delegate/scripts/read_app_session.py output \
+  --conversation CONVERSATION_UUID --step 21 --offset 0 --max-chars 24000
 ```
 
-已验证 Antigravity App 2.37.0 的本地 SQLite 保存格式。它返回闲置会话的索引文本和步骤范围，可包含中途公开进度；不提供完整内部思考、工具参数或工具输出。闲置状态不等于用户目标已完成。读取遇到活跃记录、数据库日志或变化会退出，不尝试恢复会话。覆盖范围、分页和限制见 [只读复盘说明](references/app-session-review.md)。
+已验证 Antigravity App 2.37.0 的本地日志格式。`trace` 优先读取现有 `transcript_full.jsonl`，缺失时读取 `transcript.jsonl`；按步骤和字符预算分页，保留源截断提示。默认字段不含 `thinking`，需要时如上显式选入。`output` 按字符偏移读取指定步骤的现存输出文件；原有 `read` 仍可读取搜索索引。
+
+这些是保存的过程记录，不保证完整内部推理或全部原始输出。闲置状态不等于任务验收通过，历史 `RUNNING` 也不代表实时状态。读取遇到活跃会话、数据库日志或源变化会退出，不恢复任务、不生成缺失日志。详细字段、分页和边界见 [只读复盘说明](references/app-session-review.md)。
 
 ## 结构化交付与进度
 
@@ -188,7 +194,7 @@ python3 -B -m unittest discover -s tests -v
 
 2026-12-02 已用合成材料完成两轮真实只读测试：结构化建模核查通过，运行中提前保存了会话 ID，后续调用沿用同一 ID 并正确延续上下文，保护文件未变。中断、超时、无最终结果及产物路径边界另由本地测试覆盖。
 
-2026-12-03 已在 App 2.37.0 的一条已结束会话上验证本地复盘：读取到保存的公开进度与最终回复，索引与 119 个步骤的范围一致，源数据库读取前后的哈希及修改时间未变。未发送新消息；回归测试覆盖侧车、活跃状态、过期索引、截断和读取期间变化等情形。
+2026-12-03 已在 App 2.37.0 的一条已结束会话上验证本地复盘：119 个保存步骤与数据库一致，工具参数、结果及独立输出文件可核对，`thinking` 可按需读取且默认省略。5 个相关源文件读取前后的哈希及修改时间未变，未发送新消息。回归测试覆盖活动状态拒绝、源变化、过期记录、截断分页、日志回退和异常 Unicode 等情形。
 
 在新环境中仍需核对本机登录和实际调用。测试记录、完整响应和会话 ID 未纳入仓库。
 
@@ -202,7 +208,7 @@ python3 -B -m unittest discover -s tests -v
 | [scripts/task_records.py](scripts/task_records.py) | 记录存储、查询与验收标记 |
 | [scripts/deliverables.py](scripts/deliverables.py) | 固定交付 schema、报告与产物检查 |
 | [scripts/stream_runner.py](scripts/stream_runner.py) | 官方流式事件处理、简短进度和早期会话 ID |
-| [scripts/read_app_session.py](scripts/read_app_session.py) | 已有 App 会话的本地只读索引读取 |
+| [scripts/read_app_session.py](scripts/read_app_session.py) | 本地会话索引、过程日志及步骤输出的只读入口 |
 | [references/task-brief.md](references/task-brief.md) | 按任务组织上下文、交付与验收要求 |
 | [references/execution-and-records.md](references/execution-and-records.md) | 环境限制、已有改动保护和记录细节 |
 | [references/delivery-and-progress.md](references/delivery-and-progress.md) | 结构化交付格式、产物范围及流式恢复边界 |
