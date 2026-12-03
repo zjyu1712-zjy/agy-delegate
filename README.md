@@ -13,12 +13,13 @@
 - 按需显示真实步骤进度，并尽早保存命名任务的会话 ID，便于中断后核对与续接。
 - 对指定文件做调用前后变化检测，帮助发现已有内容被意外修改。
 - 按项目工作目录和子任务名保存少量续聊信息，继续同一个 Antigravity 会话。
+- 用户要求时只读复盘本机 App 已保存的消息与中途进度说明，不发送新消息。
 
 普通简单问答和无需委派的本地小改动不自动调用 `agy`。每次调用应是一个完整子任务，不把它用作高频轮询或外部 agent 循环中的原始模型代理。
 
 ## 安装与准备
 
-需要已安装 Codex、Git、Python 3，以及已登录的官方 Antigravity CLI。Python 包装脚本只使用标准库；记录模块使用 `fcntl`，Windows 目前需要另行适配。
+委派任务需要已安装 Codex、Git、Python 3，以及已登录的官方 Antigravity CLI。只读复盘入口只需要 Python 3 和本机 App 保存的数据。脚本只使用标准库；记录模块使用 `fcntl`，Windows 目前需要另行适配。
 
 先按 [Antigravity 官方文档](https://antigravity.google/docs/cli/headless/)安装并完成登录，然后检查：
 
@@ -92,6 +93,22 @@ python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py \
 ```bash
 python3 ~/.codex/skills/agy-delegate/scripts/run_agy.py --help
 ```
+
+## 只读复盘已有 App 会话
+
+```text
+$agy-delegate 只读复盘 Antigravity App 中名为“会话标题”的已有会话，整理关键决定、公开进度和遗漏项，不新增消息、不打断任务。
+```
+
+独立入口不会启动 `agy`，不需要网络或 Keychain，也不保存内容日志：
+
+```bash
+python3 ~/.codex/skills/agy-delegate/scripts/read_app_session.py list
+python3 ~/.codex/skills/agy-delegate/scripts/read_app_session.py read \
+  --conversation CONVERSATION_UUID
+```
+
+已验证 Antigravity App 2.37.0 的本地 SQLite 保存格式。它返回闲置会话的索引文本和步骤范围，可包含中途公开进度；不提供完整内部思考、工具参数或工具输出。闲置状态不等于用户目标已完成。读取遇到活跃记录、数据库日志或变化会退出，不尝试恢复会话。覆盖范围、分页和限制见 [只读复盘说明](references/app-session-review.md)。
 
 ## 结构化交付与进度
 
@@ -171,6 +188,8 @@ python3 -B -m unittest discover -s tests -v
 
 2026-12-02 已用合成材料完成两轮真实只读测试：结构化建模核查通过，运行中提前保存了会话 ID，后续调用沿用同一 ID 并正确延续上下文，保护文件未变。中断、超时、无最终结果及产物路径边界另由本地测试覆盖。
 
+2026-12-03 已在 App 2.37.0 的一条已结束会话上验证本地复盘：读取到保存的公开进度与最终回复，索引与 119 个步骤的范围一致，源数据库读取前后的哈希及修改时间未变。未发送新消息；回归测试覆盖侧车、活跃状态、过期索引、截断和读取期间变化等情形。
+
 在新环境中仍需核对本机登录和实际调用。测试记录、完整响应和会话 ID 未纳入仓库。
 
 ## 文件导航
@@ -183,7 +202,9 @@ python3 -B -m unittest discover -s tests -v
 | [scripts/task_records.py](scripts/task_records.py) | 记录存储、查询与验收标记 |
 | [scripts/deliverables.py](scripts/deliverables.py) | 固定交付 schema、报告与产物检查 |
 | [scripts/stream_runner.py](scripts/stream_runner.py) | 官方流式事件处理、简短进度和早期会话 ID |
+| [scripts/read_app_session.py](scripts/read_app_session.py) | 已有 App 会话的本地只读索引读取 |
 | [references/task-brief.md](references/task-brief.md) | 按任务组织上下文、交付与验收要求 |
 | [references/execution-and-records.md](references/execution-and-records.md) | 环境限制、已有改动保护和记录细节 |
 | [references/delivery-and-progress.md](references/delivery-and-progress.md) | 结构化交付格式、产物范围及流式恢复边界 |
+| [references/app-session-review.md](references/app-session-review.md) | 只读复盘的范围、用法和限制 |
 | [tests/](tests/) | 可重复执行的本地回归测试 |

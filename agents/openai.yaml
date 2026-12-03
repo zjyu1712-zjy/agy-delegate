@@ -1,6 +1,6 @@
 interface:
   display_name: "AGY Delegate"
-  short_description: "通过官方 agy 无头模式委派有明确边界的子任务、独立评审与交叉验证"
-  default_prompt: "使用 $agy-delegate 委派这个子任务，带上相关规则与执行边界，保护已有改动，按需记录续聊，并核查交付结果。"
+  short_description: "通过官方 agy 委派明确子任务，或只读复盘本机 App 已有会话"
+  default_prompt: "使用 $agy-delegate 按要求委派子任务或只读复盘已有 App 会话，遵守相关规则与执行边界，并核查结果和证据范围。"
 policy:
   allow_implicit_invocation: true

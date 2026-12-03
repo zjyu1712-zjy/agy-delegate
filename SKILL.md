@@ -1,11 +1,17 @@
 ---
 name: agy-delegate
-description: 通过官方 Antigravity CLI（agy）的无头模式委派边界明确的完整子任务，替代为同一委派操作使用 Computer Use。适用于用户明确要求 Antigravity、agy 或 Gemini 4 协助，或任务确需独立第二意见、代码审查、架构对比、难点交叉验证及 Antigravity 工具链独立执行。不用于普通简单问答、无需委派的常规本地小改动、通用 Gemini API 接入或原始模型代理循环。
+description: 通过官方 Antigravity CLI（agy）无头委派有明确边界的子任务，或在用户要求时只读复盘本机 Antigravity App 已有会话的保存内容。适用于指定 Antigravity、agy 或 Gemini 4 协助、独立评审和交叉验证。不用于普通简单问答、无需委派的本地小改动、通用 Gemini API 接入或原始模型代理循环。
 ---
 
 # AGY Delegate
 
 用 `scripts/run_agy.py` 调用本机官方 `agy`，让 Antigravity 独立完成一个有明确目标、输入、边界和交付物的子任务，再由 Codex 检查结果。
+
+## 先区分委派与已有会话复盘
+
+- 委派新任务或明确续聊：按下面的 CLI 工作流执行。
+- 用户要求复盘 App 中已有会话、且不新增消息或打断任务：使用独立的 `scripts/read_app_session.py`，先读 [已有 App 会话的只读复盘](references/app-session-review.md)。该入口只读取本地保存的消息与公开进度说明，不启动 `agy`，不需要网络或 Keychain；不要执行下面工作流里的登录探测、无头测试或续聊命令。
+- 本地复盘仅支持已验证的闲置会话磁盘格式。它不是官方历史导出接口，也不恢复完整内部思考或工具参数。明确说明读取范围和缺失项，不把记录中的闲置状态当作任务验收通过。
 
 ## 选择与执行边界
 
